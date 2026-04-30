@@ -1,0 +1,7 @@
+faster-whisper
+websockets
+numpy
+openai
+mcp==1.3.0
+requests
+aiohttp
