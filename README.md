@@ -7,7 +7,7 @@ Noesis est un environnement 3D (Unity) peuplé d'agents IA que l'on pilote **à 
 ## Comment ça marche
 
 ```mermaid
-flowchart LR
+flowchart TD
     User(["Utilisateur"])
     Whisper["Whisper STT"]
     LLM["LLM (Mistral / Ollama)"]
