@@ -60,13 +60,6 @@ public class PlaceNearPayload
     public float distance;
 }
 
-public class PendingAction
-{
-    public InteractPayload Payload;
-    public ActionResponseDto Response;
-    public ManualResetEventSlim SlimSignal = new(false);
-}
-
 public class PendingMove
 {
     public ManualResetEventSlim Signal = new(false);

@@ -13,7 +13,6 @@ public class NoesisServer : MonoBehaviour
     private Thread _listenerThread;
 
     public ConcurrentDictionary<string, ObjectDto> Snapshots { get; private set; }
-    public ConcurrentQueue<PendingAction> PendingInteractions { get; } = new();
 
     private readonly List<RouteEntry> _routes = new();
 
@@ -50,37 +49,6 @@ public class NoesisServer : MonoBehaviour
     {
         Snapshots = new ConcurrentDictionary<string, ObjectDto>(
             NoesisObject.All.ToDictionary(o => o.id, ToDto));
-
-        if (PendingInteractions.TryDequeue(out var pending))
-        {
-            var messages = new List<string>();
-            var updatedObjects = new List<ObjectDto>();
-            bool allSucceeded = true;
-
-            foreach (var action in pending.Payload.actions)
-            {
-                var obj = NoesisObject.All.Find(o => o.id == action.id);
-                if (obj != null)
-                {
-                    obj.interactableComponents?.ForEach(c => c.onInteract?.Invoke(action.action));
-                    messages.Add($"'{action.action}' on '{obj.displayName}': ok");
-                    updatedObjects.Add(ToDto(obj));
-                }
-                else
-                {
-                    messages.Add($"object '{action.id}' not found");
-                    allSucceeded = false;
-                }
-            }
-
-            pending.Response = new ActionResponseDto
-            {
-                success        = allSucceeded,
-                message        = string.Join("; ", messages),
-                updatedObjects = updatedObjects.Count > 0 ? updatedObjects : null
-            };
-            pending.SlimSignal.Set();
-        }
     }
 
     private void Listen()
