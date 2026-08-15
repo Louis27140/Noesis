@@ -6,15 +6,21 @@ Noesis est un environnement 3D (Unity) peuplé d'agents IA que l'on pilote **à 
 
 ## Comment ça marche
 
-```
-Utilisateur (voix)
-      │
-      ▼
-Whisper STT  ──texte──►  LLM (Mistral / Ollama)  ◄──tool calls──►  MCP Server ──REST──► Scène Unity
-      ▲                         │
-      │                       réponse
-      │                         ▼
-      └──────────────  Kokoro TTS (audio)
+```mermaid
+flowchart LR
+    User(["Utilisateur"])
+    Whisper["Whisper STT"]
+    LLM["LLM (Mistral / Ollama)"]
+    MCP["MCP Server"]
+    Scene["Scène Unity"]
+    TTS["Kokoro TTS"]
+
+    User -->|"voix"| Whisper
+    Whisper -->|"texte"| LLM
+    LLM <-->|"tool calls"| MCP
+    MCP -->|"REST"| Scene
+    LLM -->|"réponse"| TTS
+    TTS -->|"audio"| User
 ```
 
 1. **Whisper** transcrit la voix de l'utilisateur (français), en s'aidant du vocabulaire courant de la scène (noms d'objets récupérés via Unity) pour améliorer la reconnaissance.
