@@ -29,7 +29,14 @@ async def handle(websocket):
     async for message in websocket:
         if message == b"END":
             audio_np = np.frombuffer(bytes(audio_buffer), dtype=np.float32)
-            segments, _ = whisper.transcribe(audio_np, language="fr", initial_prompt=get_scene_vocabulary())
+            segments, _ = whisper.transcribe(
+                audio_np,
+                language="fr",
+                initial_prompt=get_scene_vocabulary(),
+                vad_filter=True,
+                vad_parameters=dict(min_silence_duration_ms=500),
+                condition_on_previous_text=False,
+            )
             transcript = " ".join(s.text for s in segments)
             print(f"[Noesis] Transcribed: {transcript}")
 
