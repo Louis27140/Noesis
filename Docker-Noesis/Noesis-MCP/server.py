@@ -2,8 +2,13 @@ from mcp.server.fastmcp import FastMCP
 import requests
 import os
 
-UNITY_BASE = "http://host.docker.internal:8080"
-OLLAMA_URL = os.getenv("OLLAMA_BASE_URL", "http://noesis-ollama:11434")
+UNITY_BASE = os.getenv("UNITY_BASE_URL","http://host.docker.internal:8080")
+# Cache RAM tenu à jour par noesis-whisper via les events WS d'Unity (voir
+# scene_cache.py) : les lectures de scène (resolve*/vocabulary/agents idle)
+# passent par lui plutôt que par Unity directement, pour éviter un
+# aller-retour HTTP vers Unity à chaque étape du plan LLM.
+SCENE_CACHE_URL = os.getenv("SCENE_CACHE_URL", "http://noesis-whisper:9091")
+VL_BASE_URL = os.getenv("VL_BASE_URL", "http://noesis-llamacpp:8080/v1")
 VL_MODEL = os.getenv("VL_MODEL", "qwen3-vl:latest")
 mcp = FastMCP("Noesis MCP Server")
 
@@ -12,18 +17,30 @@ def resolve_object(object_name: str) -> dict:
     """Resolve a scene object by name using fuzzy matching.
     object_name: the name of the object or agent as the user said it.
     Returns {name, id, isMovable, isInteractable, interactableComponents, currentArea} or null.
-    Use resolve_by_type instead when the user refers to a category (e.g. "les lumières", "les chaises")."""
-    r = requests.post(f"{UNITY_BASE}/scene/resolve", json={"names": [object_name]})
+    Use resolve_by_type instead when the user refers to a category (e.g. "les lumières", "les chaises").
+    Use resolve_objects instead when more than one object needs to be resolved for the same step."""
+    r = requests.post(f"{SCENE_CACHE_URL}/resolve", json={"names": [object_name]})
     results = r.json()
     return results[0] if results else None
+
+@mcp.tool()
+def resolve_objects(object_names: list[str]) -> list:
+    """Resolve several scene objects by name in a single call, using fuzzy matching.
+    object_names: the names of the objects/agents as the user said them, in any order
+    (e.g. the object to move, its destination, and the agent that will carry it).
+    Returns a list of {name, id, isMovable, isInteractable, interactableComponents, currentArea} or null,
+    one entry per input name, in the same order.
+    Prefer this over calling resolve_object several times: one call, one round-trip, instead of one per object."""
+    r = requests.post(f"{SCENE_CACHE_URL}/resolve", json={"names": object_names})
+    return r.json()
 
 @mcp.tool()
 def resolve_by_type(object_type: str) -> list:
     """Resolve all scene objects belonging to a type. Use when the user refers to a category rather than a specific object.
     type_name must be one of: Seating, Table, Storage, Lighting, Decorative, Structure.
     Returns a list of {name, id, isMovable, isInteractable, interactableComponents, currentArea}."""
-    r = requests.post(f"{UNITY_BASE}/scene/resolve-type", json={"names": [object_type]})
-    return r.text
+    r = requests.post(f"{SCENE_CACHE_URL}/resolve-type", json={"names": [object_type]})
+    return r.json()
 
 
 @mcp.tool()

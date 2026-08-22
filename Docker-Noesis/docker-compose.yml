@@ -12,6 +12,7 @@ services:
     build: ./noesis-whisper
     ports:
       - "9090:9090"
+      - "9091:9091" # cache RAM scène (resolve/vocabulary/agents idle), consommé par noesis-mcp
     volumes:
       - ./models/whisper:/app/models
       - ./config:/app/config
@@ -34,18 +35,43 @@ services:
               count: 1
               capabilities: [gpu]
 
-  noesis-ollama:
-    image: ollama/ollama
+  # Sert à la fois le LLM texte (planner/executor/synthesis) et le modèle de
+  # vision (VL_MODEL) — mêmes poids, un seul serveur. Remplace noesis-ollama,
+  # qui n'était déjà plus utilisé en pratique (LLM_BASE_URL/OLLAMA_BASE_URL
+  # pointaient vers un llama.cpp lancé à la main hors compose).
+  noesis-llamacpp:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
     ports:
-      - "11434:11434"
+      - "8080:8080"
     volumes:
-      - ./models/ollama:/root/.ollama
-    environment:
-      - OLLAMA_MAX_LOADED_MODELS=1
-      - OLLAMA_NUM_PARALLEL=1
-      - OLLAMA_CONTEXT_LENGTH=4096
-      - OLLAMA_KEEP_ALIVE=30s
-      - OLLAMA_FLASH_ATTENTION=1
+      - ${LLAMACPP_MODELS_DIR}:/models
+    command:
+      - -m
+      - /models/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+      - --n-gpu-layers
+      - "99"
+      - -md
+      - /models/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf
+      - --spec-draft-n-max
+      - "16"
+      - --spec-draft-n-min
+      - "5"
+      - --ctx-size
+      - "8192"
+      - --batch-size
+      - "512"
+      - --ubatch-size
+      - "512"
+      - --flash-attn
+      - "on"
+      - --cache-type-k
+      - q4_0
+      - --cache-type-v
+      - q4_0
+      - --threads
+      - "12"
+      - --load-mode
+      - mlock
     deploy:
       resources:
         reservations:
@@ -53,18 +79,3 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-
-
-  noesis-webui:
-    image: ghcr.io/open-webui/open-webui:main
-    ports:
-      - "3000:8080"
-    environment:
-      - OLLAMA_BASE_URL=http://noesis-ollama:11434
-    volumes:
-      - open_webui_data:/app/backend/data
-    depends_on:
-      - noesis-ollama
-
-volumes:
-  open_webui_data:
